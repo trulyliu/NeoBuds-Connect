@@ -69,6 +69,7 @@ jobs:
             dpkg-dev \
             fakeroot \
             rpm \
+            zsync \
             file \
             curl
 
@@ -161,23 +162,26 @@ jobs:
           cp "${RPM_FILE}" "dist/${APP_NAME}-${RPM_VERSION}-1.x86_64.rpm"
           rpm -qip "dist/${APP_NAME}-${RPM_VERSION}-1.x86_64.rpm"
 
-      - name: Build AppImage (.AppImage) package
+      - name: Build AppImage (.AppImage + .zsync) package
         run: |
-          TAG="${{ steps.meta.outputs.tag }}"
+          VERSION="${{ steps.meta.outputs.version }}"
           APPDIR="$(pwd)/build/AppDir"
           rm -rf "${APPDIR}"
           mkdir -p "${APPDIR}/usr/bin"
           mkdir -p "${APPDIR}/usr/share/applications"
           mkdir -p "${APPDIR}/usr/share/icons/hicolor/256x256/apps"
           mkdir -p "${APPDIR}/usr/share/icons/hicolor/scalable/apps"
+          mkdir -p "${APPDIR}/usr/share/metainfo"
 
           install -m 0755 "target/release/${BIN_NAME}" "${APPDIR}/usr/bin/${BIN_NAME}"
           install -m 0644 packaging/neobuds-connect.desktop "${APPDIR}/neobuds-connect.desktop"
-          install -m 0644 packaging/neobuds-connect.desktop "${APPDIR}/usr/share/applications/neobuds-connect.desktop"
+          echo "X-AppImage-Version=${VERSION}" >> "${APPDIR}/neobuds-connect.desktop"
+          install -m 0644 "${APPDIR}/neobuds-connect.desktop" "${APPDIR}/usr/share/applications/neobuds-connect.desktop"
           install -m 0644 packaging/neobuds-connect.png "${APPDIR}/neobuds-connect.png"
           install -m 0644 packaging/neobuds-connect.png "${APPDIR}/.DirIcon"
           install -m 0644 packaging/neobuds-connect.png "${APPDIR}/usr/share/icons/hicolor/256x256/apps/neobuds-connect.png"
           install -m 0644 packaging/neobuds-connect.svg "${APPDIR}/usr/share/icons/hicolor/scalable/apps/neobuds-connect.svg"
+          install -m 0644 packaging/neobuds-connect.appdata.xml "${APPDIR}/usr/share/metainfo/neobuds-connect.appdata.xml"
 
           cat > "${APPDIR}/AppRun" <<'EOF'
           #!/usr/bin/env bash
@@ -190,9 +194,19 @@ jobs:
             "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
           chmod +x build/appimagetool.AppImage
 
-          ARCH=x86_64 ./build/appimagetool.AppImage --appimage-extract-and-run \
-            "${APPDIR}" "dist/${APP_NAME}-${TAG}-x86_64.AppImage"
-          chmod +x "dist/${APP_NAME}-${TAG}-x86_64.AppImage"
+          APPIMAGE_NAME="${APP_NAME}-x86_64.AppImage"
+          UPDATE_INFO="gh-releases-zsync|${GITHUB_REPOSITORY%/*}|${GITHUB_REPOSITORY#*/}|latest|${APPIMAGE_NAME}.zsync"
+          echo "Embedding AppImage update info: ${UPDATE_INFO}"
+
+          (
+            cd dist
+            ARCH=x86_64 ../build/appimagetool.AppImage --appimage-extract-and-run \
+              -u "${UPDATE_INFO}" \
+              "${APPDIR}" "${APPIMAGE_NAME}"
+          )
+          chmod +x "dist/${APPIMAGE_NAME}"
+          test -f "dist/${APPIMAGE_NAME}.zsync"
+          head -n 6 "dist/${APPIMAGE_NAME}.zsync"
 
       - name: Generate SHA256 checksums
         run: |
@@ -222,7 +236,7 @@ jobs:
           print("### 发布产物说明")
           print("- **Debian / Ubuntu (`.deb`)**: `sudo apt install ./NeoBuds-Connect_*_amd64.deb`")
           print("- **Fedora / RHEL / openSUSE (`.rpm`)**: `sudo dnf install ./NeoBuds-Connect-*.x86_64.rpm`")
-          print("- **通用 Linux (`.AppImage`)**: `chmod +x NeoBuds-Connect-*-x86_64.AppImage && ./NeoBuds-Connect-*-x86_64.AppImage`")
+          print("- **通用 Linux (`.AppImage`)**: `chmod +x NeoBuds-Connect-x86_64.AppImage && ./NeoBuds-Connect-x86_64.AppImage`（支持 AppImageLauncher 原地覆盖与右键在线增量更新）")
           print("- **独立二进制文件**: `chmod +x NeoBuds-Connect-*-linux-x86_64 && ./NeoBuds-Connect-*-linux-x86_64`")
           PY
           cat dist_notes.md

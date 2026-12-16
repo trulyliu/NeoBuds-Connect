@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.trulyliu.NeoBudsConnect</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>NeoBuds Connect</name>
+  <summary>Linux desktop controller for Edifier NeoBuds Evo Bluetooth earbuds</summary>
+  <description>
+    <p>
+      NeoBuds Connect is a Linux desktop companion application for Edifier NeoBuds Evo
+      Bluetooth earbuds. It provides live battery monitoring, ANC and Ambient Sound
+      control, touch gesture customization, LDAC/LHDC HD audio codec configuration,
+      live BlueZ A2DP codec readout, EQ presets, game mode, dual-device toggling,
+      and native Linux system tray integration.
+    </p>
+  </description>
+  <launchable type="desktop-id">neobuds-connect.desktop</launchable>
+  <url type="homepage">https://github.com/trulyliu/NeoBuds-Connect</url>
+  <url type="bugtracker">https://github.com/trulyliu/NeoBuds-Connect/issues</url>
+  <developer_name>Gavin Leo</developer_name>
+  <provides>
+    <binary>neobuds-evo-pc</binary>
+  </provides>
+</component>

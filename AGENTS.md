@@ -77,7 +77,7 @@ If adding support for other Edifier headsets:
    git tag -a vX.Y.Z -m "Release vX.Y.Z"
    git push origin vX.Y.Z
    ```
-4. `.github/workflows/release.yml` runs on `ubuntu-22.04` (broad glibc compatibility) and publishes `.deb`, `.rpm`, `.AppImage`, standalone binary, `.tar.gz`, and `SHA256SUMS.txt` to GitHub Releases.
+4. `.github/workflows/release.yml` runs on `ubuntu-22.04` (broad glibc compatibility) and publishes `.deb`, `.rpm`, versionless `NeoBuds-Connect-x86_64.AppImage` + `.zsync` (with embedded `gh-releases-zsync` update info and `X-AppImage-Version` for AppImageLauncher in-place updates), standalone binary, `.tar.gz`, and `SHA256SUMS.txt` to GitHub Releases.
 
 ## 7. Privacy & Asset Hygiene
 

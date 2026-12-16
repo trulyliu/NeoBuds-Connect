@@ -4,6 +4,14 @@
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-16
+
+### 改进 (Changed)
+- **AppImageLauncher 原地升级与去重规范**：
+  - AppImage 发布文件名改为固定格式 `NeoBuds-Connect-x86_64.AppImage`，手动下载覆盖集成时不再因版本号变化产生重复菜单项。
+  - 嵌入标准 `gh-releases-zsync` 更新元数据、同步发布 `.zsync` 增量更新文件，并在桌面入口写入 `X-AppImage-Version` 及 AppStream 元信息，支持在 AppImageLauncher 中直接右键执行原地增量更新。
+- 新增开发者与协作指南 `AGENTS.md`。
+
 ## [0.1.1] - 2026-12-16
 
 ### 改进 (Changed)

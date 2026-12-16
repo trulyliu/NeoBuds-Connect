@@ -27,7 +27,7 @@ Linux 桌面端漫步者 **Edifier NeoBuds Evo** 蓝牙耳机控制应用（使�
 
 - **Debian / Ubuntu / Linux Mint（`.deb`）**：`sudo apt install ./NeoBuds-Connect_*_amd64.deb`
 - **Fedora / RHEL / openSUSE（`.rpm`）**：`sudo dnf install ./NeoBuds-Connect-*.x86_64.rpm`
-- **通用 Linux（`.AppImage`）**：`chmod +x NeoBuds-Connect-*-x86_64.AppImage && ./NeoBuds-Connect-*-x86_64.AppImage`
+- **通用 Linux（`.AppImage`）**：`chmod +x NeoBuds-Connect-x86_64.AppImage && ./NeoBuds-Connect-x86_64.AppImage`（采用固定文件名并内置 `gh-releases-zsync` 更新信息，支持 AppImageLauncher 原地升级，不会产生重复菜单项）
 - **独立二进制文件**：下载 `NeoBuds-Connect-*-linux-x86_64` 或 `.tar.gz` 压缩包，赋予可执行权限后直接运行。
 
 ## 从源码编译运行
