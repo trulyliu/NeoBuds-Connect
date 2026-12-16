@@ -1,0 +1,341 @@
+{
+  "version": 1,
+  "values": [
+    {
+      "name": "protocol_version",
+      "group": "transport",
+      "value": 2,
+      "source": "classes4.dex 0x0033ce40 CryptUtil.aesCBCDecrypt -> products_release.json (id=373)"
+    },
+    {
+      "name": "encryption_method",
+      "group": "transport",
+      "value": 16,
+      "source": "classes4.dex 0x004f0d64 CommandManager.decryptPayload (Encryption10)"
+    },
+    {
+      "name": "payload_xor_key",
+      "group": "transport",
+      "value": 165,
+      "source": "classes4.dex 0x004f0de0 CommandManager.encryptPayload (XOR 0xA5)"
+    },
+    {
+      "name": "spp_uuid",
+      "group": "bluetooth",
+      "value": "EDF00000-EDFE-DFED-FEDF-EDFEDFEDFEDF",
+      "source": "classes4.dex 0x00526718 SPPManager.<init>"
+    },
+    {
+      "name": "ble_service_uuid",
+      "group": "bluetooth",
+      "value": "4809e601-1a48-11e9-ab14-d663bd873d93",
+      "source": "classes4.dex 0x0033ce40 -> products_release.json (id=373)"
+    },
+    {
+      "name": "ble_read_uuid",
+      "group": "bluetooth",
+      "value": "48090001-1a48-11e9-ab14-d663bd873d93",
+      "source": "classes4.dex 0x0033ce40 -> products_release.json (id=373)"
+    },
+    {
+      "name": "ble_write_uuid",
+      "group": "bluetooth",
+      "value": "48090002-1a48-11e9-ab14-d663bd873d93",
+      "source": "classes4.dex 0x0033ce40 -> products_release.json (id=373)"
+    },
+    {
+      "name": "send_header",
+      "group": "framing",
+      "value": 170,
+      "source": "classes4.dex 0x004f0480 CommandBean.<init> (0xAA)"
+    },
+    {
+      "name": "receive_header",
+      "group": "framing",
+      "value": 187,
+      "source": "classes4.dex 0x004f0728 CommandBean.<init> (0xBB)"
+    },
+    {
+      "name": "app_code",
+      "group": "framing",
+      "value": 236,
+      "source": "classes4.dex 0x004f5b04 CommandManager.<init> (0xEC)"
+    },
+    {
+      "name": "cmd_device_function_query",
+      "group": "opcodes",
+      "value": 216,
+      "source": "classes4.dex 0x004f9b58 D8Bean.<init> (0xD8)"
+    },
+    {
+      "name": "cmd_device_state_query",
+      "group": "opcodes",
+      "value": 242,
+      "source": "classes4.dex 0x004f2768 CommandManager.queryTwsState (0xF2)"
+    },
+    {
+      "name": "cmd_anc_query",
+      "group": "opcodes",
+      "value": 204,
+      "source": "classes4.dex 0x00431e54 CommandParser.parseAnc (0xCC)"
+    },
+    {
+      "name": "cmd_anc_set",
+      "group": "opcodes",
+      "value": 193,
+      "source": "classes4.dex 0x004f296c CommandManager.setANCCommand (0xC1)"
+    },
+    {
+      "name": "cmd_control_query",
+      "group": "opcodes",
+      "value": 240,
+      "source": "classes4.dex 0x004f16ac CommandManager.getControlSettingCommand (0xF0)"
+    },
+    {
+      "name": "cmd_control_set",
+      "group": "opcodes",
+      "value": 241,
+      "source": "classes4.dex 0x004f305c CommandManager.setControlSettingCommand (0xF1)"
+    },
+    {
+      "name": "cmd_hd_codec_query",
+      "group": "opcodes",
+      "value": 145,
+      "source": "classes4.dex 0x004f22a8 CommandManager.queryHDAudioCodecMode (0x91)"
+    },
+    {
+      "name": "cmd_hd_codec_set",
+      "group": "opcodes",
+      "value": 146,
+      "source": "classes4.dex 0x004f3848 CommandManager.setLDACAndLHDCState (0x92)"
+    },
+    {
+      "name": "cmd_eq_query",
+      "group": "opcodes",
+      "value": 213,
+      "source": "classes4.dex 0x00432f94 CommandParser.parseEQ (0xD5)"
+    },
+    {
+      "name": "cmd_eq_set",
+      "group": "opcodes",
+      "value": 196,
+      "source": "classes4.dex 0x004f34c4 CommandManager.setEq (0xC4)"
+    },
+    {
+      "name": "cmd_game_query",
+      "group": "opcodes",
+      "value": 8,
+      "source": "classes4.dex 0x00433214 CommandParser.parseGameState (0x08)"
+    },
+    {
+      "name": "cmd_game_set",
+      "group": "opcodes",
+      "value": 9,
+      "source": "classes4.dex 0x004f46dc CommandManager.setSceneModeState (0x09)"
+    },
+    {
+      "name": "cmd_dual_device_query",
+      "group": "opcodes",
+      "value": 124,
+      "source": "classes4.dex 0x004f33f8 CommandManager.setDoubleDevice (0x7C)"
+    },
+    {
+      "name": "cmd_dual_device_set",
+      "group": "opcodes",
+      "value": 125,
+      "source": "classes4.dex 0x004f33f8 CommandManager.setDoubleDevice (0x7D)"
+    },
+    {
+      "name": "anc_array_index",
+      "group": "anc",
+      "value": 31,
+      "source": "classes4.dex 0x003ddfec CommandParserHelper.getANCBean (0x1F)"
+    },
+    {
+      "name": "anc_mode_deep",
+      "group": "anc",
+      "value": 1,
+      "source": "classes4.dex 0x003ddfec CommandParserHelper.getANCBean"
+    },
+    {
+      "name": "anc_mode_medium",
+      "group": "anc",
+      "value": 2,
+      "source": "classes4.dex 0x003ddfec CommandParserHelper.getANCBean"
+    },
+    {
+      "name": "anc_mode_low",
+      "group": "anc",
+      "value": 3,
+      "source": "classes4.dex 0x003ddfec CommandParserHelper.getANCBean"
+    },
+    {
+      "name": "anc_mode_ambient",
+      "group": "anc",
+      "value": 4,
+      "source": "classes4.dex 0x003ddfec CommandParserHelper.getANCBean"
+    },
+    {
+      "name": "anc_mode_wind",
+      "group": "anc",
+      "value": 5,
+      "source": "classes4.dex 0x003ddfec CommandParserHelper.getANCBean"
+    },
+    {
+      "name": "anc_mode_off",
+      "group": "anc",
+      "value": 6,
+      "source": "classes4.dex 0x003ddfec CommandParserHelper.getANCBean"
+    },
+    {
+      "name": "ambient_gain_wire_min",
+      "group": "anc",
+      "value": 3,
+      "source": "classes4.dex 0x003ddfec CommandParserHelper.getANCBean"
+    },
+    {
+      "name": "ambient_gain_wire_max",
+      "group": "anc",
+      "value": 9,
+      "source": "classes4.dex 0x003ddfec CommandParserHelper.getANCBean"
+    },
+    {
+      "name": "ambient_gain_display_offset",
+      "group": "anc",
+      "value": -6,
+      "source": "classes4.dex 0x0041de18 CommandParserHelper.getANCSliderBeanArray"
+    },
+    {
+      "name": "anc_set_mode_payload_len",
+      "group": "anc",
+      "value": 2,
+      "source": "classes4.dex 0x0026b39c DeviceHomeFragment.setAnc -> 0x004f296c CommandManager.setANCCommand"
+    },
+    {
+      "name": "anc_set_ambient_gain_payload_len",
+      "group": "anc",
+      "value": 3,
+      "source": "classes4.dex 0x004f296c CommandManager.setANCCommand"
+    },
+    {
+      "name": "control_action_prev_track",
+      "group": "controls",
+      "value": 1,
+      "source": "classes4.dex 0x00400848 CommandParserHelper.getSameDataToP2D"
+    },
+    {
+      "name": "control_action_next_track",
+      "group": "controls",
+      "value": 2,
+      "source": "classes4.dex 0x00400848 CommandParserHelper.getSameDataToP2D"
+    },
+    {
+      "name": "control_action_volume_up",
+      "group": "controls",
+      "value": 3,
+      "source": "classes4.dex 0x00400848 CommandParserHelper.getSameDataToP2D"
+    },
+    {
+      "name": "control_action_volume_down",
+      "group": "controls",
+      "value": 4,
+      "source": "classes4.dex 0x00400848 CommandParserHelper.getSameDataToP2D"
+    },
+    {
+      "name": "control_action_anc_mode",
+      "group": "controls",
+      "value": 5,
+      "source": "classes4.dex 0x00400848 CommandParserHelper.getSameDataToP2D"
+    },
+    {
+      "name": "control_action_sound_mode",
+      "group": "controls",
+      "value": 6,
+      "source": "classes4.dex 0x00400848 CommandParserHelper.getSameDataToP2D"
+    },
+    {
+      "name": "control_action_voice_assistant",
+      "group": "controls",
+      "value": 7,
+      "source": "classes4.dex 0x00400848 CommandParserHelper.getSameDataToP2D"
+    },
+    {
+      "name": "gesture_left_double_press",
+      "group": "controls",
+      "value": 1,
+      "source": "classes4.dex 0x003f5a64 CommandParserHelper.getControlSettingOptions"
+    },
+    {
+      "name": "gesture_right_double_press",
+      "group": "controls",
+      "value": 2,
+      "source": "classes4.dex 0x003f5a64 CommandParserHelper.getControlSettingOptions"
+    },
+    {
+      "name": "gesture_left_triple_press",
+      "group": "controls",
+      "value": 3,
+      "source": "classes4.dex 0x003f5a64 CommandParserHelper.getControlSettingOptions"
+    },
+    {
+      "name": "gesture_right_triple_press",
+      "group": "controls",
+      "value": 4,
+      "source": "classes4.dex 0x003f5a64 CommandParserHelper.getControlSettingOptions"
+    },
+    {
+      "name": "gesture_left_long_press",
+      "group": "controls",
+      "value": 8,
+      "source": "classes4.dex 0x003f5a64 CommandParserHelper.getControlSettingOptions"
+    },
+    {
+      "name": "gesture_right_long_press",
+      "group": "controls",
+      "value": 9,
+      "source": "classes4.dex 0x003f5a64 CommandParserHelper.getControlSettingOptions"
+    },
+    {
+      "name": "ldac_off",
+      "group": "hd_codec",
+      "value": 0,
+      "source": "classes4.dex 0x00439aec HDCodecData$LdacStyle01.<init>"
+    },
+    {
+      "name": "ldac_44_48k",
+      "group": "hd_codec",
+      "value": 1,
+      "source": "classes4.dex 0x00439aec HDCodecData$LdacStyle01.<init>"
+    },
+    {
+      "name": "ldac_96k",
+      "group": "hd_codec",
+      "value": 2,
+      "source": "classes4.dex 0x00439aec HDCodecData$LdacStyle01.<init>"
+    },
+    {
+      "name": "lhdc_off",
+      "group": "hd_codec",
+      "value": 0,
+      "source": "classes4.dex 0x00439b8c HDCodecData$LhdcStyle01.<init>"
+    },
+    {
+      "name": "lhdc_48k",
+      "group": "hd_codec",
+      "value": 1,
+      "source": "classes4.dex 0x00439b8c HDCodecData$LhdcStyle01.<init>"
+    },
+    {
+      "name": "lhdc_96k",
+      "group": "hd_codec",
+      "value": 2,
+      "source": "classes4.dex 0x00439b8c HDCodecData$LhdcStyle01.<init>"
+    },
+    {
+      "name": "lhdc_192k",
+      "group": "hd_codec",
+      "value": 3,
+      "source": "classes4.dex 0x00439b8c HDCodecData$LhdcStyle01.<init>"
+    }
+  ]
+}
