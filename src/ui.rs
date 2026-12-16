@@ -10,7 +10,9 @@ use eframe::egui::{
 };
 
 use crate::artwork;
-use crate::bluetooth::{BluetoothBridge, BtDevice, BtEvent, BtRequest, ConnectionState};
+use crate::bluetooth::{
+    ActiveAudioCodec, BluetoothBridge, BtDevice, BtEvent, BtRequest, ConnectionState,
+};
 use crate::protocol::{
     self, AncMode, ControlAction, D8Capabilities, EarSide, EqPreset, GestureSlot, LdacMode,
     LhdcMode, TwsBattery, DEFAULT_ANC_ARRAY_INDEX, DEFAULT_HD_CODEC_GROUP_INDEX,
@@ -83,11 +85,12 @@ pub struct EarbudApp {
     anc_cycle_masks: HashMap<u8, u8>,
     expanded_gesture: Option<GestureSlot>,
 
-    // HD Audio Codec state (Picture 3)
+    // HD Audio Codec state (Picture 3) + live negotiated Linux BlueZ A2DP codec
     hd_codec_group: u8,
     ldac_mode: LdacMode,
     lhdc_mode: LhdcMode,
     codec_dirty: bool,
+    active_audio_codec: Option<ActiveAudioCodec>,
 
     // Feedback & packet log
     toast_message: Option<(String, f64)>,
@@ -177,6 +180,7 @@ impl EarbudApp {
             ldac_mode: LdacMode::Rate96k,
             lhdc_mode: LhdcMode::Rate192k,
             codec_dirty: false,
+            active_audio_codec: None,
             toast_message: None,
             logs: VecDeque::with_capacity(80),
             tray,
@@ -237,6 +241,9 @@ impl EarbudApp {
                         self.set_toast(ctx, msg.clone());
                     }
                     self.conn_state = st;
+                }
+                BtEvent::ActiveCodec(codec) => {
+                    self.active_audio_codec = codec;
                 }
                 BtEvent::PacketTx { label, raw } => {
                     self.push_log("TX", label, protocol::to_hex(&raw));
@@ -396,6 +403,7 @@ impl EarbudApp {
             eq_preset: self.eq_preset,
             game_mode: self.game_mode,
             dual_device: self.dual_device,
+            active_codec: self.active_audio_codec.as_ref().map(|c| c.summary()),
             window_hidden: self.hidden_to_tray,
         });
     }
@@ -615,22 +623,17 @@ impl EarbudApp {
         let hero_height = (avail.height() - 54.0 - 34.0 - 18.0 - 104.0 - 28.0 - 10.0 - 64.0).max(260.0);
         let (hero_rect, _) = ui.allocate_exact_size(Vec2::new(width, hero_height), Sense::hover());
 
-        // Top-left audio badges (Hi-Res + active HD Codec)
-        let (codec_top, codec_bot) = match (self.lhdc_mode, self.ldac_mode) {
-            (LhdcMode::Rate192k, _) => ("192K", "LHDC"),
-            (LhdcMode::Rate96k, _) => ("96K", "LHDC"),
-            (LhdcMode::Rate48k, _) => ("48K", "LHDC"),
-            (LhdcMode::Off, LdacMode::Rate96k) => ("96K", "LDAC"),
-            (LhdcMode::Off, LdacMode::Rate44Or48k) => ("48K", "LDAC"),
-            _ => ("", ""),
-        };
-        artwork::draw_audio_badges(
-            ui.painter(),
-            Pos2::new(hero_rect.left() + 22.0, hero_rect.top() + 18.0),
-            self.capabilities.support_hires,
-            codec_top,
-            codec_bot,
-        );
+        // Top-left audio badges: reflect the ACTUAL active Linux BlueZ A2DP codec & sample rate
+        // (e.g. 48K LDAC / 96K LDAC / 48K SBC), not just earbud firmware capabilities.
+        if let Some(ref active) = self.active_audio_codec {
+            artwork::draw_audio_badges(
+                ui.painter(),
+                Pos2::new(hero_rect.left() + 22.0, hero_rect.top() + 18.0),
+                active.is_hi_res,
+                &active.sample_rate,
+                &active.codec_name,
+            );
+        }
 
         // Center hero earbuds + case illustration
         let art_rect = Rect::from_center_size(
@@ -1740,9 +1743,14 @@ impl EarbudApp {
                             );
                             ui.add_space(6.0);
                             let fw = self.firmware_version.as_deref().unwrap_or("未同步");
+                            let active_codec_txt = self
+                                .active_audio_codec
+                                .as_ref()
+                                .map(|c| c.summary())
+                                .unwrap_or_else(|| "未检测到 A2DP 音频通道".to_string());
                             ui.label(
                                 egui::RichText::new(format!(
-                                    "协议: V2 · 加密: Encryption10 (XOR 0xA5) · 固件: {fw}\nANC 组: 0x{:02X} · 编解码组: 0x{:02X} · SPP UUID: {}",
+                                    "当前音频编码: {active_codec_txt} · 固件: {fw}\n协议: V2 · 加密: Encryption10 (XOR 0xA5)\nANC 组: 0x{:02X} · 编解码组: 0x{:02X} · SPP UUID: {}",
                                     self.anc_array_index,
                                     self.hd_codec_group,
                                     protocol::SPP_UUID
@@ -1946,7 +1954,7 @@ impl EarbudApp {
             egui::Id::new("toast_layer"),
         ));
         let toast_rect = Rect::from_center_size(
-            Pos2::new(screen.center().x, screen.top() + 74.0),
+            Pos2::new(screen.center().x, screen.top() + 128.0),
             Vec2::new((screen.width() - 64.0).min(280.0), 32.0),
         );
         painter.rect_filled(

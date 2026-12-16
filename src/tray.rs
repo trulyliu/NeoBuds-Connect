@@ -43,6 +43,7 @@ pub struct TraySnapshot {
     pub eq_preset: EqPreset,
     pub game_mode: bool,
     pub dual_device: bool,
+    pub active_codec: Option<String>,
     pub window_hidden: bool,
 }
 
@@ -58,6 +59,7 @@ impl Default for TraySnapshot {
             eq_preset: EqPreset::Classic,
             game_mode: false,
             dual_device: false,
+            active_codec: None,
             window_hidden: false,
         }
     }
@@ -110,7 +112,11 @@ mod linux_impl {
             } else {
                 self.state.anc_mode.label_zh().to_string()
             };
-            format!("已连接 · 左耳 {l}  右耳 {r} · {mode_str}")
+            if let Some(ref codec) = self.state.active_codec {
+                format!("已连接 · 左耳 {l}  右耳 {r} · {mode_str} · {codec}")
+            } else {
+                format!("已连接 · 左耳 {l}  右耳 {r} · {mode_str}")
+            }
         }
     }
 

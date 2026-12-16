@@ -557,11 +557,21 @@ pub fn draw_audio_badges(painter: &Painter, top_left: Pos2, hires: bool, codec_t
     }
 
     if !codec_bottom.is_empty() {
-        let r = Rect::from_min_size(Pos2::new(x, y), Vec2::new(40.0, 38.0));
-        let top_r = Rect::from_min_size(r.min, Vec2::new(40.0, 22.0));
-        let bot_r = Rect::from_min_size(Pos2::new(r.left(), r.top() + 22.0), Vec2::new(40.0, 16.0));
-        painter.rect_filled(top_r, CornerRadius::same(2), Color32::from_rgb(112, 52, 46));
-        painter.rect_filled(bot_r, CornerRadius::same(2), Color32::from_rgb(40, 82, 84));
+        let badge_w = if codec_top.len() > 4 || codec_bottom.len() > 4 {
+            48.0
+        } else {
+            40.0
+        };
+        let r = Rect::from_min_size(Pos2::new(x, y), Vec2::new(badge_w, 38.0));
+        let top_r = Rect::from_min_size(r.min, Vec2::new(badge_w, 22.0));
+        let bot_r = Rect::from_min_size(Pos2::new(r.left(), r.top() + 22.0), Vec2::new(badge_w, 16.0));
+        let (top_bg, bot_bg) = if hires {
+            (Color32::from_rgb(112, 52, 46), Color32::from_rgb(40, 82, 84))
+        } else {
+            (Color32::from_rgb(62, 65, 72), Color32::from_rgb(42, 45, 51))
+        };
+        painter.rect_filled(top_r, CornerRadius::same(2), top_bg);
+        painter.rect_filled(bot_r, CornerRadius::same(2), bot_bg);
         painter.text(
             top_r.center(),
             Align2::CENTER_CENTER,

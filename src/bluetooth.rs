@@ -19,6 +19,150 @@ use crate::protocol::{
     self, FrameDecoder, GestureSlot, Packet, SPP_UUID,
 };
 
+/// Negotiated Bluetooth A2DP audio codec read live from Linux BlueZ `MediaTransport1`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ActiveAudioCodec {
+    pub codec_name: String,
+    pub sample_rate: String,
+    pub is_hi_res: bool,
+}
+
+impl ActiveAudioCodec {
+    pub fn summary(&self) -> String {
+        if self.sample_rate.is_empty() {
+            self.codec_name.clone()
+        } else {
+            format!("{} {}", self.sample_rate, self.codec_name)
+        }
+    }
+}
+
+/// Decode Bluetooth A2DP codec & sample rate from BlueZ `org.bluez.MediaTransport1`
+/// `Codec` (`u8`) and `Configuration` (`Vec<u8>`) properties.
+pub fn parse_a2dp_transport_codec(codec_id: u8, config: &[u8]) -> Option<ActiveAudioCodec> {
+    match codec_id {
+        // Standard A2DP SBC (0x00)
+        0x00 => {
+            let sr = match config.first().copied().unwrap_or(0) & 0xF0 {
+                0x80 => "16K",
+                0x40 => "32K",
+                0x20 => "44.1K",
+                0x10 => "48K",
+                _ => "48K",
+            };
+            Some(ActiveAudioCodec {
+                codec_name: "SBC".to_string(),
+                sample_rate: sr.to_string(),
+                is_hi_res: false,
+            })
+        }
+        // Standard A2DP MPEG-2,4 AAC (0x02)
+        0x02 => {
+            let b1 = config.get(1).copied().unwrap_or(0);
+            let b2 = config.get(2).copied().unwrap_or(0);
+            let sr = if (b2 & 0x10) != 0 {
+                "96K"
+            } else if (b2 & 0x20) != 0 {
+                "88.2K"
+            } else if (b2 & 0x80) != 0 {
+                "48K"
+            } else if (b1 & 0x01) != 0 {
+                "44.1K"
+            } else {
+                "48K"
+            };
+            Some(ActiveAudioCodec {
+                codec_name: "AAC".to_string(),
+                sample_rate: sr.to_string(),
+                is_hi_res: false,
+            })
+        }
+        // Vendor-specific A2DP codec (0xFF)
+        0xFF if config.len() >= 6 => {
+            let vendor = u32::from_le_bytes([config[0], config[1], config[2], config[3]]);
+            let vendor_codec = u16::from_le_bytes([config[4], config[5]]);
+            let b6 = config.get(6).copied().unwrap_or(0);
+
+            match (vendor, vendor_codec) {
+                // Sony LDAC (Vendor 0x0000012D, Codec 0x00AA)
+                (0x0000_012D, 0x00AA) => {
+                    let sr = if (b6 & 0x01) != 0 {
+                        "192K"
+                    } else if (b6 & 0x02) != 0 {
+                        "176.4K"
+                    } else if (b6 & 0x04) != 0 {
+                        "96K"
+                    } else if (b6 & 0x08) != 0 {
+                        "88.2K"
+                    } else if (b6 & 0x10) != 0 {
+                        "48K"
+                    } else if (b6 & 0x20) != 0 {
+                        "44.1K"
+                    } else {
+                        "48K"
+                    };
+                    Some(ActiveAudioCodec {
+                        codec_name: "LDAC".to_string(),
+                        sample_rate: sr.to_string(),
+                        is_hi_res: true,
+                    })
+                }
+                // Savitech LHDC (Vendor 0x0000053A)
+                (0x0000_053A, 0x4C30..=0x4C35) => {
+                    let sr = if (b6 & 0x01) != 0 {
+                        "192K"
+                    } else if (b6 & 0x02) != 0 {
+                        "96K"
+                    } else if (b6 & 0x04) != 0 {
+                        "48K"
+                    } else if (b6 & 0x08) != 0 {
+                        "44.1K"
+                    } else {
+                        "48K"
+                    };
+                    Some(ActiveAudioCodec {
+                        codec_name: "LHDC".to_string(),
+                        sample_rate: sr.to_string(),
+                        is_hi_res: true,
+                    })
+                }
+                // Qualcomm aptX HD (Vendor 0x000000D7, Codec 0x0024)
+                (0x0000_00D7, 0x0024) => {
+                    let sr = match b6 & 0xF0 {
+                        0x20 => "44.1K",
+                        _ => "48K",
+                    };
+                    Some(ActiveAudioCodec {
+                        codec_name: "aptX HD".to_string(),
+                        sample_rate: sr.to_string(),
+                        is_hi_res: true,
+                    })
+                }
+                // Qualcomm aptX Adaptive (Vendor 0x000000D7, Codec 0x00AD)
+                (0x0000_00D7, 0x00AD) => Some(ActiveAudioCodec {
+                    codec_name: "aptX".to_string(),
+                    sample_rate: "48K".to_string(),
+                    is_hi_res: true,
+                }),
+                // CSR/Qualcomm aptX (Vendor 0x0000004F, Codec 0x0001)
+                (0x0000_004F, 0x0001) => {
+                    let sr = match b6 & 0xF0 {
+                        0x20 => "44.1K",
+                        _ => "48K",
+                    };
+                    Some(ActiveAudioCodec {
+                        codec_name: "aptX".to_string(),
+                        sample_rate: sr.to_string(),
+                        is_hi_res: false,
+                    })
+                }
+                _ => None,
+            }
+        }
+        _ => None,
+    }
+}
+
 /// Discovered paired Bluetooth device from BlueZ.
 #[allow(dead_code)]
 #[derive(Debug, Clone)]
@@ -55,6 +199,7 @@ pub enum BtRequest {
 pub enum BtEvent {
     Devices(Vec<BtDevice>),
     State(ConnectionState),
+    ActiveCodec(Option<ActiveAudioCodec>),
     PacketRx { packet: Packet, raw: Vec<u8> },
     PacketTx { label: String, raw: Vec<u8> },
     Log(String),
@@ -151,16 +296,23 @@ async fn worker_loop(
     repaint: Arc<dyn Fn() + Send + Sync>,
 ) {
     let active: Arc<Mutex<Option<ActiveConnection>>> = Arc::new(Mutex::new(None));
+    let mut tracked_mac: Option<String> = None;
 
     // Initial scan on startup + auto-connect if an Edifier headset is already connected to Linux
     let mut auto_connect_dev: Option<BtDevice> = None;
-    match scan_bluez_devices().await {
-        Ok(devs) => {
+    match scan_bluez_devices(None).await {
+        Ok((devs, active_codec)) => {
             auto_connect_dev = devs
                 .iter()
                 .find(|d| d.has_edifier_spp && d.connected)
                 .cloned();
+            if let Some(ref d) = auto_connect_dev {
+                tracked_mac = Some(d.mac.clone());
+            } else if let Some(d) = devs.first() {
+                tracked_mac = Some(d.mac.clone());
+            }
             emit(&ev_tx, &repaint, BtEvent::Devices(devs));
+            emit(&ev_tx, &repaint, BtEvent::ActiveCodec(active_codec));
         }
         Err(e) => {
             emit(
@@ -188,18 +340,20 @@ async fn worker_loop(
         }
     });
 
-    let mut poll_interval = tokio::time::interval(Duration::from_secs(15));
+    let mut poll_interval = tokio::time::interval(Duration::from_secs(5));
     poll_interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    let mut tick_count: u64 = 0;
 
     loop {
         tokio::select! {
             Some(req) = async_rx.recv() => {
                 match req {
                     BtRequest::ScanDevices => {
-                        match scan_bluez_devices().await {
-                            Ok(devs) => {
+                        match scan_bluez_devices(tracked_mac.as_deref()).await {
+                            Ok((devs, active_codec)) => {
                                 emit(&ev_tx, &repaint, BtEvent::Log(format!("发现 {} 个已配对蓝牙设备", devs.len())));
                                 emit(&ev_tx, &repaint, BtEvent::Devices(devs));
+                                emit(&ev_tx, &repaint, BtEvent::ActiveCodec(active_codec));
                             }
                             Err(e) => {
                                 emit(&ev_tx, &repaint, BtEvent::Log(format!("扫描蓝牙设备失败: {e}")));
@@ -214,11 +368,15 @@ async fn worker_loop(
                         emit(&ev_tx, &repaint, BtEvent::Log("已断开蓝牙 SPP 连接".to_string()));
                     }
                     BtRequest::Connect { mac, name, object_path } => {
+                        tracked_mac = Some(mac.clone());
                         if let Some(conn) = active.lock().unwrap().take() {
                             conn.close();
                         }
                         emit(&ev_tx, &repaint, BtEvent::State(ConnectionState::Connecting(name.clone())));
                         emit(&ev_tx, &repaint, BtEvent::Log(format!("正在连接 {} ({}) SPP UUID {}...", name, mac, SPP_UUID)));
+                        if let Ok((_, codec)) = scan_bluez_devices(Some(&mac)).await {
+                            emit(&ev_tx, &repaint, BtEvent::ActiveCodec(codec));
+                        }
 
                         match connect_spp(&mac, object_path.as_deref()).await {
                             Ok(fd) => {
@@ -274,15 +432,24 @@ async fn worker_loop(
                         });
                     }
                     BtRequest::SyncAll => {
+                        if let Ok((_, codec)) = scan_bluez_devices(tracked_mac.as_deref()).await {
+                            emit(&ev_tx, &repaint, BtEvent::ActiveCodec(codec));
+                        }
                         run_sync_sequence(&active, &ev_tx, &repaint).await;
                     }
                 }
             }
             _ = poll_interval.tick() => {
-                let is_connected = active.lock().unwrap().is_some();
-                if is_connected {
-                    let pkt = protocol::build_query_tws_state();
-                    send_one(&active, &ev_tx, &repaint, "定时查询电量(0xF2)", &pkt);
+                tick_count = tick_count.wrapping_add(1);
+                if let Ok((_, codec)) = scan_bluez_devices(tracked_mac.as_deref()).await {
+                    emit(&ev_tx, &repaint, BtEvent::ActiveCodec(codec));
+                }
+                if tick_count % 3 == 0 {
+                    let is_connected = active.lock().unwrap().is_some();
+                    if is_connected {
+                        let pkt = protocol::build_query_tws_state();
+                        send_one(&active, &ev_tx, &repaint, "定时查询电量(0xF2)", &pkt);
+                    }
                 }
             }
             else => break,
@@ -419,8 +586,11 @@ fn rfcomm_reader_loop(
     }
 }
 
-/// Enumerate paired BlueZ devices using D-Bus `org.bluez` ObjectManager.
-async fn scan_bluez_devices() -> Result<Vec<BtDevice>, String> {
+/// Enumerate paired BlueZ devices AND inspect active A2DP `MediaTransport1`
+/// codec/sample rate using D-Bus `org.bluez` ObjectManager.
+async fn scan_bluez_devices(
+    preferred_mac: Option<&str>,
+) -> Result<(Vec<BtDevice>, Option<ActiveAudioCodec>), String> {
     let conn = zbus::Connection::system()
         .await
         .map_err(|e| format!("无法连接系统 D-Bus: {e}"))?;
@@ -440,50 +610,73 @@ async fn scan_bluez_devices() -> Result<Vec<BtDevice>, String> {
         .map_err(|e| format!("读取 BlueZ 设备列表失败: {e}"))?;
 
     let mut devices = Vec::new();
+    let mut transports: Vec<(String, String, u8, Vec<u8>)> = Vec::new();
+
     for (path, ifaces) in objects {
-        let Some(props) = ifaces.get("org.bluez.Device1") else {
-            continue;
-        };
-        let mac = props
-            .get("Address")
-            .and_then(|v| String::try_from(v.clone()).ok())
-            .unwrap_or_default();
-        if mac.is_empty() {
-            continue;
+        if let Some(props) = ifaces.get("org.bluez.Device1") {
+            let mac = props
+                .get("Address")
+                .and_then(|v| String::try_from(v.clone()).ok())
+                .unwrap_or_default();
+            if !mac.is_empty() {
+                let name = props
+                    .get("Alias")
+                    .or_else(|| props.get("Name"))
+                    .and_then(|v| String::try_from(v.clone()).ok())
+                    .unwrap_or_else(|| mac.clone());
+                let paired = props
+                    .get("Paired")
+                    .and_then(|v| bool::try_from(v.clone()).ok())
+                    .unwrap_or(false);
+                let connected = props
+                    .get("Connected")
+                    .and_then(|v| bool::try_from(v.clone()).ok())
+                    .unwrap_or(false);
+                let uuids: Vec<String> = props
+                    .get("UUIDs")
+                    .and_then(|v| Vec::<String>::try_from(v.clone()).ok())
+                    .unwrap_or_default();
+
+                let has_edifier_spp = uuids
+                    .iter()
+                    .any(|u| u.eq_ignore_ascii_case(SPP_UUID))
+                    || name.to_ascii_lowercase().contains("edifier")
+                    || name.to_ascii_lowercase().contains("neobuds");
+
+                if paired || connected || has_edifier_spp {
+                    devices.push(BtDevice {
+                        mac,
+                        name,
+                        object_path: path.to_string(),
+                        paired,
+                        connected,
+                        has_edifier_spp,
+                    });
+                }
+            }
         }
-        let name = props
-            .get("Alias")
-            .or_else(|| props.get("Name"))
-            .and_then(|v| String::try_from(v.clone()).ok())
-            .unwrap_or_else(|| mac.clone());
-        let paired = props
-            .get("Paired")
-            .and_then(|v| bool::try_from(v.clone()).ok())
-            .unwrap_or(false);
-        let connected = props
-            .get("Connected")
-            .and_then(|v| bool::try_from(v.clone()).ok())
-            .unwrap_or(false);
-        let uuids: Vec<String> = props
-            .get("UUIDs")
-            .and_then(|v| Vec::<String>::try_from(v.clone()).ok())
-            .unwrap_or_default();
 
-        let has_edifier_spp = uuids
-            .iter()
-            .any(|u| u.eq_ignore_ascii_case(SPP_UUID))
-            || name.to_ascii_lowercase().contains("edifier")
-            || name.to_ascii_lowercase().contains("neobuds");
+        if let Some(tprops) = ifaces.get("org.bluez.MediaTransport1") {
+            let dev_path = tprops
+                .get("Device")
+                .and_then(|v| zbus::zvariant::OwnedObjectPath::try_from(v.clone()).ok())
+                .map(|p| p.to_string())
+                .unwrap_or_default();
+            let state = tprops
+                .get("State")
+                .and_then(|v| String::try_from(v.clone()).ok())
+                .unwrap_or_default();
+            let codec_byte = tprops
+                .get("Codec")
+                .and_then(|v| u8::try_from(v.clone()).ok());
+            let config_bytes = tprops
+                .get("Configuration")
+                .and_then(|v| Vec::<u8>::try_from(v.clone()).ok())
+                .unwrap_or_default();
 
-        if paired || connected || has_edifier_spp {
-            devices.push(BtDevice {
-                mac,
-                name,
-                object_path: path.to_string(),
-                paired,
-                connected,
-                has_edifier_spp,
-            });
+            if let Some(c) = codec_byte {
+                transports.push((dev_path, state, c, config_bytes));
+            }
         }
     }
 
@@ -494,7 +687,40 @@ async fn scan_bluez_devices() -> Result<Vec<BtDevice>, String> {
             .then(a.name.cmp(&b.name))
     });
 
-    Ok(devices)
+    // Match active A2DP transport for the tracked/preferred Edifier device
+    let target_dev_path = preferred_mac
+        .and_then(|mac| {
+            devices
+                .iter()
+                .find(|d| d.mac.eq_ignore_ascii_case(mac))
+                .map(|d| d.object_path.as_str())
+        })
+        .or_else(|| {
+            devices
+                .iter()
+                .find(|d| d.has_edifier_spp && d.connected)
+                .map(|d| d.object_path.as_str())
+        })
+        .or_else(|| {
+            devices
+                .iter()
+                .find(|d| d.connected)
+                .map(|d| d.object_path.as_str())
+        });
+
+    let active_codec = target_dev_path.and_then(|target_path| {
+        let mut matching: Vec<_> = transports
+            .iter()
+            .filter(|(dp, _, _, _)| dp == target_path)
+            .collect();
+        // Prefer active streaming transport over idle
+        matching.sort_by_key(|(_, st, _, _)| if st == "active" { 0 } else { 1 });
+        matching
+            .into_iter()
+            .find_map(|(_, _, codec_byte, cfg)| parse_a2dp_transport_codec(*codec_byte, cfg))
+    });
+
+    Ok((devices, active_codec))
 }
 
 struct SppProfileHandler {
@@ -714,4 +940,40 @@ fn find_rfcomm_channel_sdp(mac: &str) -> Option<u8> {
         }
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_parse_a2dp_ldac_48k_and_96k() {
+        // Real BlueZ MediaTransport1 Configuration from NeoBuds Evo on LDAC 48kHz
+        let ldac_48 = parse_a2dp_transport_codec(0xFF, &[0x2D, 0x01, 0x00, 0x00, 0xAA, 0x00, 0x10, 0x01])
+            .expect("should parse LDAC 48k");
+        assert_eq!(ldac_48.codec_name, "LDAC");
+        assert_eq!(ldac_48.sample_rate, "48K");
+        assert!(ldac_48.is_hi_res);
+
+        let ldac_96 = parse_a2dp_transport_codec(0xFF, &[0x2D, 0x01, 0x00, 0x00, 0xAA, 0x00, 0x04, 0x01])
+            .expect("should parse LDAC 96k");
+        assert_eq!(ldac_96.codec_name, "LDAC");
+        assert_eq!(ldac_96.sample_rate, "96K");
+        assert!(ldac_96.is_hi_res);
+    }
+
+    #[test]
+    fn test_parse_a2dp_sbc_and_aac() {
+        let sbc = parse_a2dp_transport_codec(0x00, &[0x11, 0x15, 0x02, 0x35])
+            .expect("should parse SBC 48k");
+        assert_eq!(sbc.codec_name, "SBC");
+        assert_eq!(sbc.sample_rate, "48K");
+        assert!(!sbc.is_hi_res);
+
+        let aac = parse_a2dp_transport_codec(0x02, &[0x80, 0x01, 0x0C, 0x83, 0xE8, 0x00])
+            .expect("should parse AAC 44.1k");
+        assert_eq!(aac.codec_name, "AAC");
+        assert_eq!(aac.sample_rate, "44.1K");
+        assert!(!aac.is_hi_res);
+    }
 }
