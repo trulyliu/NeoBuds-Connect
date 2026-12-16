@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-16
+
 ### 改进 (Changed)
 - AppImage 发布文件名恢复携带版本号（`NeoBuds-Connect-<tag>-x86_64.AppImage`），同时保留 `gh-releases-zsync` 通配符在线更新元数据与 `.zsync` 文件，支持在 AppImageLauncher 菜单右键原地增量更新。
 
