@@ -1,0 +1,239 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag name to build (defaults to git ref name)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  APP_NAME: NeoBuds-Connect
+  BIN_NAME: neobuds-evo-pc
+
+jobs:
+  build-linux-packages:
+    name: Build Linux Release Packages (x86_64)
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve release tag and version
+        id: meta
+        run: |
+          if [ -n "${{ inputs.tag }}" ]; then
+            TAG="${{ inputs.tag }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          VERSION="${TAG#v}"
+          # Ensure RPM/DEB version starts with a digit
+          if ! [[ "$VERSION" =~ ^[0-9] ]]; then
+            VERSION=$(grep -m1 '^version' Cargo.toml | sed -E 's/.*"([^"]+)".*/\1/')
+          fi
+          # RPM version cannot contain hyphens; split prerelease if present
+          RPM_VERSION="${VERSION//-/.}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "rpm_version=${RPM_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "Resolved TAG=${TAG}, VERSION=${VERSION}, RPM_VERSION=${RPM_VERSION}"
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install Linux build & packaging tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config \
+            libdbus-1-dev \
+            libxkbcommon-dev \
+            libxcb-render0-dev \
+            libxcb-shape0-dev \
+            libxcb-xfixes0-dev \
+            libgl1-mesa-dev \
+            desktop-file-utils \
+            dpkg-dev \
+            fakeroot \
+            rpm \
+            file \
+            curl
+
+      - name: Run unit tests
+        run: cargo test --locked
+
+      - name: Build release binary
+        run: |
+          cargo build --release --locked
+          strip "target/release/${BIN_NAME}"
+
+      - name: Prepare dist directory and standalone binary artifacts
+        run: |
+          mkdir -p dist
+          TAG="${{ steps.meta.outputs.tag }}"
+
+          # 1. Raw executable binary
+          cp "target/release/${BIN_NAME}" "dist/${APP_NAME}-${TAG}-linux-x86_64"
+          chmod +x "dist/${APP_NAME}-${TAG}-linux-x86_64"
+
+          # 2. Compressed tarball bundle
+          BUNDLE="dist/${APP_NAME}-${TAG}-linux-x86_64-bundle"
+          mkdir -p "${BUNDLE}"
+          cp "target/release/${BIN_NAME}" "${BUNDLE}/${BIN_NAME}"
+          cp README.md CHANGELOG.md LICENSE "${BUNDLE}/"
+          cp packaging/neobuds-connect.desktop packaging/neobuds-connect.png "${BUNDLE}/"
+          tar -C dist -czf "dist/${APP_NAME}-${TAG}-linux-x86_64.tar.gz" "${APP_NAME}-${TAG}-linux-x86_64-bundle"
+          rm -rf "${BUNDLE}"
+
+      - name: Build Debian (.deb) package
+        run: |
+          VERSION="${{ steps.meta.outputs.version }}"
+          PKG_DIR="build/deb/neobuds-connect_${VERSION}_amd64"
+          rm -rf "${PKG_DIR}"
+          mkdir -p "${PKG_DIR}/DEBIAN"
+          mkdir -p "${PKG_DIR}/usr/bin"
+          mkdir -p "${PKG_DIR}/usr/share/applications"
+          mkdir -p "${PKG_DIR}/usr/share/icons/hicolor/256x256/apps"
+          mkdir -p "${PKG_DIR}/usr/share/icons/hicolor/scalable/apps"
+          mkdir -p "${PKG_DIR}/usr/share/doc/neobuds-connect"
+
+          install -m 0755 "target/release/${BIN_NAME}" "${PKG_DIR}/usr/bin/${BIN_NAME}"
+          install -m 0644 packaging/neobuds-connect.desktop "${PKG_DIR}/usr/share/applications/neobuds-connect.desktop"
+          install -m 0644 packaging/neobuds-connect.png "${PKG_DIR}/usr/share/icons/hicolor/256x256/apps/neobuds-connect.png"
+          install -m 0644 packaging/neobuds-connect.svg "${PKG_DIR}/usr/share/icons/hicolor/scalable/apps/neobuds-connect.svg"
+          install -m 0644 README.md CHANGELOG.md LICENSE "${PKG_DIR}/usr/share/doc/neobuds-connect/"
+
+          INSTALLED_KB=$(du -sk "${PKG_DIR}/usr" | cut -f1)
+          cat > "${PKG_DIR}/DEBIAN/control" <<EOF
+          Package: neobuds-connect
+          Version: ${VERSION}
+          Section: sound
+          Priority: optional
+          Architecture: amd64
+          Installed-Size: ${INSTALLED_KB}
+          Depends: libc6 (>= 2.31), libgl1, libx11-6, libxkbcommon0, bluez
+          Recommends: fonts-noto-cjk
+          Maintainer: Gavin Leo <trulyliu@gmail.com>
+          Homepage: https://github.com/trulyliu/NeoBuds-Connect
+          Description: Linux desktop controller for Edifier NeoBuds Evo Bluetooth earbuds
+           Configure ANC & Ambient Sound modes, touch controls, LDAC/LHDC HD audio
+           codecs, EQ presets, game mode, dual-device connection, and system tray
+           quick controls over Linux BlueZ SPP.
+          EOF
+
+          fakeroot dpkg-deb --build --root-owner-group "${PKG_DIR}" "dist/${APP_NAME}_${VERSION}_amd64.deb"
+          dpkg-deb --info "dist/${APP_NAME}_${VERSION}_amd64.deb"
+
+      - name: Build RPM (.rpm) package
+        run: |
+          RPM_VERSION="${{ steps.meta.outputs.rpm_version }}"
+          TOPDIR="$(pwd)/build/rpm"
+          rm -rf "${TOPDIR}"
+          mkdir -p "${TOPDIR}"/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
+
+          cp "target/release/${BIN_NAME}" "${TOPDIR}/SOURCES/${BIN_NAME}"
+          cp packaging/neobuds-connect.desktop "${TOPDIR}/SOURCES/"
+          cp packaging/neobuds-connect.png "${TOPDIR}/SOURCES/"
+          cp packaging/neobuds-connect.svg "${TOPDIR}/SOURCES/"
+          cp README.md CHANGELOG.md LICENSE "${TOPDIR}/SOURCES/"
+          cp packaging/neobuds-connect.spec "${TOPDIR}/SPECS/"
+
+          rpmbuild -bb \
+            --define "_topdir ${TOPDIR}" \
+            --define "_version ${RPM_VERSION}" \
+            --target x86_64 \
+            "${TOPDIR}/SPECS/neobuds-connect.spec"
+
+          RPM_FILE=$(find "${TOPDIR}/RPMS" -name '*.rpm' | head -n 1)
+          cp "${RPM_FILE}" "dist/${APP_NAME}-${RPM_VERSION}-1.x86_64.rpm"
+          rpm -qip "dist/${APP_NAME}-${RPM_VERSION}-1.x86_64.rpm"
+
+      - name: Build AppImage (.AppImage) package
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          APPDIR="$(pwd)/build/AppDir"
+          rm -rf "${APPDIR}"
+          mkdir -p "${APPDIR}/usr/bin"
+          mkdir -p "${APPDIR}/usr/share/applications"
+          mkdir -p "${APPDIR}/usr/share/icons/hicolor/256x256/apps"
+          mkdir -p "${APPDIR}/usr/share/icons/hicolor/scalable/apps"
+
+          install -m 0755 "target/release/${BIN_NAME}" "${APPDIR}/usr/bin/${BIN_NAME}"
+          install -m 0644 packaging/neobuds-connect.desktop "${APPDIR}/neobuds-connect.desktop"
+          install -m 0644 packaging/neobuds-connect.desktop "${APPDIR}/usr/share/applications/neobuds-connect.desktop"
+          install -m 0644 packaging/neobuds-connect.png "${APPDIR}/neobuds-connect.png"
+          install -m 0644 packaging/neobuds-connect.png "${APPDIR}/.DirIcon"
+          install -m 0644 packaging/neobuds-connect.png "${APPDIR}/usr/share/icons/hicolor/256x256/apps/neobuds-connect.png"
+          install -m 0644 packaging/neobuds-connect.svg "${APPDIR}/usr/share/icons/hicolor/scalable/apps/neobuds-connect.svg"
+
+          cat > "${APPDIR}/AppRun" <<'EOF'
+          #!/usr/bin/env bash
+          HERE="$(dirname "$(readlink -f "${0}")")"
+          exec "${HERE}/usr/bin/neobuds-evo-pc" "$@"
+          EOF
+          chmod +x "${APPDIR}/AppRun"
+
+          curl -fSL -o build/appimagetool.AppImage \
+            "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
+          chmod +x build/appimagetool.AppImage
+
+          ARCH=x86_64 ./build/appimagetool.AppImage --appimage-extract-and-run \
+            "${APPDIR}" "dist/${APP_NAME}-${TAG}-x86_64.AppImage"
+          chmod +x "dist/${APP_NAME}-${TAG}-x86_64.AppImage"
+
+      - name: Generate SHA256 checksums
+        run: |
+          cd dist
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Extract release notes from CHANGELOG.md
+        run: |
+          VERSION="${{ steps.meta.outputs.version }}"
+          python3 - "$VERSION" <<'PY' > dist_notes.md
+          import re, sys
+
+          version = sys.argv[1]
+          with open("CHANGELOG.md", "r", encoding="utf-8") as f:
+              text = f.read()
+
+          pattern = rf"^## \[{re.escape(version)}\][^\n]*\n(.*?)(?=^## \[|\Z)"
+          m = re.search(pattern, text, flags=re.MULTILINE | re.DOTALL)
+          if m and m.group(1).strip():
+              body = m.group(1).strip()
+          else:
+              body = f"Release v{version}"
+
+          print(body)
+          print()
+          print("### 发布产物说明")
+          print("- **Debian / Ubuntu (`.deb`)**: `sudo apt install ./NeoBuds-Connect_*_amd64.deb`")
+          print("- **Fedora / RHEL / openSUSE (`.rpm`)**: `sudo dnf install ./NeoBuds-Connect-*.x86_64.rpm`")
+          print("- **通用 Linux (`.AppImage`)**: `chmod +x NeoBuds-Connect-*-x86_64.AppImage && ./NeoBuds-Connect-*-x86_64.AppImage`")
+          print("- **独立二进制文件**: `chmod +x NeoBuds-Connect-*-linux-x86_64 && ./NeoBuds-Connect-*-linux-x86_64`")
+          PY
+          cat dist_notes.md
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "NeoBuds-Connect ${{ steps.meta.outputs.tag }}"
+          body_path: dist_notes.md
+          files: |
+            dist/*
+          draft: false
+          prerelease: ${{ contains(steps.meta.outputs.tag, '-') }}

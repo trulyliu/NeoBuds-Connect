@@ -2,6 +2,11 @@
 name = "neobuds-evo-pc"
 version = "0.1.0"
 edition = "2021"
+description = "Linux desktop controller for Edifier NeoBuds Evo Bluetooth earbuds"
+authors = ["Gavin Leo <trulyliu@gmail.com>"]
+license = "MIT"
+repository = "https://github.com/trulyliu/NeoBuds-Connect"
+homepage = "https://github.com/trulyliu/NeoBuds-Connect"
 
 [dependencies]
 eframe = "0.31"

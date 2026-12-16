@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=NeoBuds Connect
+GenericName=Bluetooth Earbuds Controller
+Comment=Linux desktop controller for Edifier NeoBuds Evo Bluetooth earbuds
+Comment[zh_CN]=漫步者 NeoBuds Evo 蓝牙耳机 Linux 桌面控制工具
+Exec=neobuds-evo-pc
+Icon=neobuds-connect
+Terminal=false
+Categories=AudioVideo;Audio;Settings;Utility;
+Keywords=Bluetooth;Earbuds;Edifier;NeoBuds;ANC;Headphones;
+StartupNotify=true
+StartupWMClass=NeoBuds Evo PC Control

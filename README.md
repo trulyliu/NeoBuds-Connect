@@ -21,7 +21,16 @@ Linux 桌面端漫步者 **Edifier NeoBuds Evo** 蓝牙耳机控制应用（使�
   - 右键托盘菜单即可直接查看电量、切换降噪/环境声模式与等级、切换音效模式、开关游戏模式与双设备连接。
 - **实时蓝牙协议报文日志**：设备页内置十六进制收发报文监视器，便于排查连接与协议交互。
 
-## 系统要求与编译运行
+## 下载与安装
+
+可直接前往 [Releases](https://github.com/trulyliu/NeoBuds-Connect/releases) 页面下载预编译安装包（每次推送 `v*` 标签由 GitHub Actions 自动构建）：
+
+- **Debian / Ubuntu / Linux Mint（`.deb`）**：`sudo apt install ./NeoBuds-Connect_*_amd64.deb`
+- **Fedora / RHEL / openSUSE（`.rpm`）**：`sudo dnf install ./NeoBuds-Connect-*.x86_64.rpm`
+- **通用 Linux（`.AppImage`）**：`chmod +x NeoBuds-Connect-*-x86_64.AppImage && ./NeoBuds-Connect-*-x86_64.AppImage`
+- **独立二进制文件**：下载 `NeoBuds-Connect-*-linux-x86_64` 或 `.tar.gz` 压缩包，赋予可执行权限后直接运行。
+
+## 从源码编译运行
 
 ### 环境依赖（Linux）
 
@@ -53,6 +62,7 @@ cargo test
 - `--tab <home|controls|codec|device>`：指定启动时打开的页面。
 - `--screenshot <output.png>`：无焦点渲染后保存界面截图并自动退出。
 
-## 协议文档
+## 协议文档与更新日志
 
-耳机的蓝牙 SPP 通信帧格式、XOR 加密校验及各功能指令定义详见 [MECHANICS.md](MECHANICS.md)。
+- 耳机的蓝牙 SPP 通信帧格式、XOR 加密校验及各功能指令定义详见 [MECHANICS.md](MECHANICS.md)。
+- 版本变更记录详见 [CHANGELOG.md](CHANGELOG.md)。

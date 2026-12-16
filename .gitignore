@@ -1,4 +1,7 @@
 /target
 /shots
+/build
+/dist
+dist_notes.md
 *.log
 .DS_Store
