@@ -1,6 +1,6 @@
 [package]
 name = "neobuds-evo-pc"
-version = "0.1.3"
+version = "0.1.4"
 edition = "2021"
 description = "Linux desktop controller for Edifier NeoBuds Evo Bluetooth earbuds"
 authors = ["Gavin Leo <trulyliu@gmail.com>"]
