@@ -1,6 +1,7 @@
 mod artwork;
 mod bluetooth;
 mod protocol;
+mod single_instance;
 mod tray;
 mod ui;
 
@@ -10,10 +11,11 @@ use std::sync::Arc;
 use eframe::egui;
 use ui::{EarbudApp, Page};
 
-fn parse_args() -> (Option<PathBuf>, Page) {
+fn parse_args() -> (Option<PathBuf>, Page, Option<String>) {
     let mut args = std::env::args().skip(1);
     let mut screenshot = None;
     let mut initial_page = Page::Home;
+    let mut explicit_tab = None;
 
     while let Some(arg) = args.next() {
         if arg == "--screenshot" {
@@ -25,13 +27,15 @@ fn parse_args() -> (Option<PathBuf>, Page) {
         } else if arg == "--tab" {
             if let Some(t) = args.next() {
                 initial_page = parse_page(&t);
+                explicit_tab = Some(t);
             }
         } else if let Some(t) = arg.strip_prefix("--tab=") {
             initial_page = parse_page(t);
+            explicit_tab = Some(t.to_string());
         }
     }
 
-    (screenshot, initial_page)
+    (screenshot, initial_page, explicit_tab)
 }
 
 fn parse_page(s: &str) -> Page {
@@ -87,8 +91,22 @@ fn configure_dark_visuals(ctx: &egui::Context) {
 }
 
 fn main() -> eframe::Result<()> {
-    let (screenshot_path, initial_page) = parse_args();
+    let (screenshot_path, initial_page, explicit_tab) = parse_args();
     let is_screenshot = screenshot_path.is_some();
+
+    // Enforce single interactive instance: if another instance is already running,
+    // ask it to come to the foreground and exit immediately.
+    let single_instance_guard = if !is_screenshot {
+        match single_instance::acquire(explicit_tab.as_deref()) {
+            Some(single_instance::AcquireResult::ActivatedExisting) => {
+                return Ok(());
+            }
+            Some(single_instance::AcquireResult::Primary(guard)) => Some(guard),
+            None => None,
+        }
+    } else {
+        None
+    };
 
     let mut viewport = egui::ViewportBuilder::default()
         .with_title("NeoBuds Evo 耳机控制台")
@@ -126,7 +144,12 @@ fn main() -> eframe::Result<()> {
         Box::new(move |cc| {
             configure_chinese_fonts(&cc.egui_ctx);
             configure_dark_visuals(&cc.egui_ctx);
-            Ok(Box::new(EarbudApp::new(cc, initial_page, screenshot_path)))
+            Ok(Box::new(EarbudApp::new(
+                cc,
+                initial_page,
+                screenshot_path,
+                single_instance_guard,
+            )))
         }),
     )
 }

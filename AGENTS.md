@@ -10,6 +10,7 @@ Guide for contributors and coding agents working on **NeoBuds-Connect** — a Ru
 | `src/protocol.rs` | Edifier Protocol V2 framing (`0xAA`/`0xBB`, AppCode `0xEC`, XOR `0xA5`, 8-bit sum checksum), command builders, response parsers, and unit tests. |
 | `src/bluetooth.rs` | BlueZ D-Bus device discovery (`org.bluez.Device1`), live A2DP codec/sample-rate parsing (`org.bluez.MediaTransport1`), fast RFCOMM SPP transport + BlueZ `ProfileManager1` fallback, initial sync, and polling. |
 | `src/tray.rs` | Native Linux StatusNotifierItem (`ksni`) system tray icon, live battery/codec tooltip, left-click show/hide, scroll-wheel ambient gain, and right-click quick controls. |
+| `src/single_instance.rs` | Per-user Unix domain socket (`$XDG_RUNTIME_DIR/neobuds-evo-pc.sock`) single-instance lock and foreground-activation IPC (bypassed in `--screenshot` mode). |
 | `src/ui.rs` | Main `EarbudApp` state machine and all 4 UI tabs (`Home`, `Controls`, `Codec`, `Device`), toast notifications, close/minimize-to-tray lifecycle, and `--screenshot` automation. |
 | `src/artwork.rs` | Procedural dark-matte vector graphics (earbuds, charging case, ANC icons, audio badges, nav & header icons). |
 | `MECHANICS.md` / `mechanics.json` | Reverse-engineered Edifier Protocol V2 specification, opcodes, formulas, and verified bytecode references. |

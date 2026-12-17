@@ -17,6 +17,7 @@ use crate::protocol::{
     self, AncMode, ControlAction, D8Capabilities, EarSide, EqPreset, GestureSlot, LdacMode,
     LhdcMode, TwsBattery, DEFAULT_ANC_ARRAY_INDEX, DEFAULT_HD_CODEC_GROUP_INDEX,
 };
+use crate::single_instance::SingleInstanceGuard;
 use crate::tray::{TrayBridge, TrayCommand, TraySnapshot};
 
 // Palette matching the dark matte reference UI
@@ -96,12 +97,14 @@ pub struct EarbudApp {
     toast_message: Option<(String, f64)>,
     logs: VecDeque<PacketLogEntry>,
 
-    // System tray & minimize-to-tray state
+    // System tray, single-instance IPC, and minimize-to-tray state
     tray: Option<TrayBridge>,
+    single_instance: Option<SingleInstanceGuard>,
     hidden_to_tray: bool,
     allow_quit: bool,
     minimize_to_tray_on_close: bool,
     restore_guard_frames: u8,
+    raise_reset_frames: u8,
 
     // Optional automated screenshot capture
     screenshot: Option<ScreenshotConfig>,
@@ -112,11 +115,15 @@ impl EarbudApp {
         cc: &eframe::CreationContext<'_>,
         initial_page: Page,
         screenshot_path: Option<PathBuf>,
+        single_instance: Option<SingleInstanceGuard>,
     ) -> Self {
         let ctx_clone = cc.egui_ctx.clone();
         let repaint: Arc<dyn Fn() + Send + Sync> = Arc::new(move || {
             ctx_clone.request_repaint();
         });
+        if let Some(ref guard) = single_instance {
+            guard.set_repaint_callback(Arc::clone(&repaint));
+        }
         let bt = BluetoothBridge::spawn(Arc::clone(&repaint));
         let tray = if screenshot_path.is_none() {
             TrayBridge::spawn(Arc::clone(&repaint))
@@ -184,10 +191,12 @@ impl EarbudApp {
             toast_message: None,
             logs: VecDeque::with_capacity(80),
             tray,
+            single_instance,
             hidden_to_tray: false,
             allow_quit: false,
             minimize_to_tray_on_close: true,
             restore_guard_frames: 0,
+            raise_reset_frames: 0,
             screenshot,
         }
     }
@@ -374,9 +383,14 @@ impl EarbudApp {
     fn show_from_tray(&mut self, ctx: &egui::Context) {
         self.hidden_to_tray = false;
         self.restore_guard_frames = 12;
+        self.raise_reset_frames = 3;
         ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
         ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
+        ctx.send_viewport_cmd(egui::ViewportCommand::WindowLevel(
+            egui::WindowLevel::AlwaysOnTop,
+        ));
         ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+        ctx.request_repaint();
         self.sync_tray_state();
     }
 
@@ -409,6 +423,37 @@ impl EarbudApp {
     }
 
     fn handle_tray_and_window_lifecycle(&mut self, ctx: &egui::Context) {
+        // Release temporary AlwaysOnTop pulse used to raise window above others
+        if self.raise_reset_frames > 0 {
+            self.raise_reset_frames -= 1;
+            if self.raise_reset_frames == 0 {
+                ctx.send_viewport_cmd(egui::ViewportCommand::WindowLevel(
+                    egui::WindowLevel::Normal,
+                ));
+            } else {
+                ctx.request_repaint();
+            }
+        }
+
+        // Drain any foreground-activation requests from a second app launch
+        let mut activations = Vec::new();
+        if let Some(ref guard) = self.single_instance {
+            while let Some(sig) = guard.try_recv() {
+                activations.push(sig);
+            }
+        }
+        for sig in activations {
+            if let Some(tab) = sig.requested_tab {
+                self.page = match tab.to_ascii_lowercase().as_str() {
+                    "controls" | "touch" => Page::Controls,
+                    "codec" | "hd" => Page::Codec,
+                    "device" | "bt" | "bluetooth" => Page::Device,
+                    _ => Page::Home,
+                };
+            }
+            self.show_from_tray(ctx);
+        }
+
         // Drain any commands coming from the system tray icon/menu
         let mut pending = Vec::new();
         if let Some(ref tray) = self.tray {
