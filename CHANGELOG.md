@@ -2,7 +2,8 @@
 
 本项目遵循[语义化版本规范](https://semver.org/lang/zh-CN/)。
 
-## [Unreleased]
+## [0.1.5] - 2026-12-18
+- **测试AppImage升级** 升级版本号，测试AppImage版本升级
 
 ## [0.1.4] - 2026-12-17
 

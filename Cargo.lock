@@ -1863,7 +1863,7 @@ dependencies = [
 
 [[package]]
 name = "neobuds-evo-pc"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "eframe",
  "image",
